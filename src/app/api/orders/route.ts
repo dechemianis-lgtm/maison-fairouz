@@ -5,7 +5,7 @@ export const runtime = "nodejs";
 
 type Payload = {
   firstName?: unknown; lastName?: unknown; phone?: unknown; wilaya?: unknown;
-  commune?: unknown; address?: unknown; delivery?: unknown; items?: unknown;
+  commune?: unknown; address?: unknown; delivery?: unknown; items?: unknown; couponCode?: unknown;
 };
 type CartLine = { product?: { id?: unknown }; quantity?: unknown };
 function clean(value: unknown, max: number) { return typeof value === "string" ? value.trim().slice(0,max) : ""; }
@@ -18,6 +18,7 @@ export async function POST(request: Request) {
   const firstName=clean(p.firstName,100), lastName=clean(p.lastName,100), phone=clean(p.phone,40);
   const wilaya=clean(p.wilaya,100), commune=clean(p.commune,100), address=clean(p.address,500);
   const delivery=p.delivery==="bureau"?"bureau":"domicile";
+  const couponCode=clean(p.couponCode,40).toUpperCase();
   if(!firstName||!lastName||!phone||!wilaya||!commune||!address||!Array.isArray(p.items)||p.items.length===0||p.items.length>50)
    return NextResponse.json({success:false,error:"Informations de commande invalides."},{status:400});
   const lines=p.items as CartLine[];
@@ -45,7 +46,15 @@ export async function POST(request: Request) {
    return {id:product.id,name:product.name,price:product.price,quantity:qty,unit_discount:discountPerUnit,line_total:(product.price-discountPerUnit)*qty};
   });
   const subtotal=normalized.reduce((s,x)=>s+x.price*x.quantity,0);
-  const discount=normalized.reduce((s,x)=>s+x.unit_discount*x.quantity,0);
+  const promoDiscount=normalized.reduce((s,x)=>s+x.unit_discount*x.quantity,0);
+  let couponDiscount=0;
+  if(couponCode){
+   const {data:couponResult,error:couponError}=await db.rpc("get_coupon_discount",{code_input:couponCode,subtotal_input:subtotal-promoDiscount});
+   if(couponError){console.error("Coupon validation failed:",couponError);return NextResponse.json({success:false,error:"Impossible de vérifier ce code promo."},{status:503});}
+   if(couponResult===null||couponResult===undefined)return NextResponse.json({success:false,error:"Code promo invalide ou expiré."},{status:400});
+   couponDiscount=Number(couponResult)||0;
+  }
+  const discount=promoDiscount+couponDiscount;
   const rate=(rates??[]).find(x=>x.wilaya.trim().toLocaleLowerCase("fr")===wilaya.trim().toLocaleLowerCase("fr"));
   if(!rate) return NextResponse.json({success:false,error:"Les frais de livraison de cette wilaya ne sont pas encore configurés. Contactez-nous."},{status:400});
   const shippingCost=delivery==="bureau"?rate.office_fee:rate.home_fee;
@@ -55,15 +64,15 @@ export async function POST(request: Request) {
   const items=normalized.map(x=>({productId:x.id,name:x.name,unitPrice:x.price,quantity:x.quantity,discountPerUnit:x.unit_discount,lineTotal:x.line_total}));
   const {error:insertError}=await db.from("orders").insert({
    id:orderId,first_name:firstName,last_name:lastName,phone,wilaya,commune,address,delivery,items,
-   subtotal,shipping_cost:shippingCost,discount,coupon_code:null,customer_key:customerKey,total,
+   subtotal,shipping_cost:shippingCost,discount,coupon_code:couponCode||null,customer_key:customerKey,total,
    payment:"Paiement à la livraison"
   });
   if(insertError){console.error("Supabase order insert failed:",insertError);return NextResponse.json({success:false,error:"Impossible d'enregistrer la commande."},{status:500});}
-  let notificationSent=false;
+  if(couponCode){const {data:consumed,error:consumeError}=await db.rpc("consume_coupon",{code_input:couponCode});if(consumeError||consumed!==true)console.error("Coupon usage could not be recorded:",consumeError);}\n  let notificationSent=false;
   const resendKey=process.env.RESEND_API_KEY, emailFrom=process.env.EMAIL_FROM;
   if(resendKey&&emailFrom){
    const summary=normalized.map(x=>`- ${x.name} × ${x.quantity} : ${x.line_total} DA`).join("\n");
-   const text=["Nouvelle commande Maison Fairouz",`Commande : ${orderId}`,`Client : ${firstName} ${lastName}`,`Téléphone : ${phone}`,`Adresse : ${address}, ${commune}, ${wilaya}`,`Livraison : ${delivery==="bureau"?"Bureau":"Domicile"}`,summary,`Sous-total : ${subtotal} DA`,`Promotions : -${discount} DA`,`Livraison : ${shippingCost} DA`,`TOTAL : ${total} DA`,"", "Administration : https://maison-fairouz.com/admin"].join("\n");
+   const text=["Nouvelle commande Maison Fairouz",`Commande : ${orderId}`,`Client : ${firstName} ${lastName}`,`Téléphone : ${phone}`,`Adresse : ${address}, ${commune}, ${wilaya}`,`Livraison : ${delivery==="bureau"?"Bureau":"Domicile"}`,summary,`Sous-total : ${subtotal} DA`,`Promotions et code promo : -${discount} DA`,`Livraison : ${shippingCost} DA`,`TOTAL : ${total} DA`,"", "Administration : https://maison-fairouz.com/admin"].join("\n");
    const html=`<h1>Nouvelle commande Maison Fairouz</h1><p>Commande : ${escapeHtml(orderId)}</p><p>Client : ${escapeHtml(firstName)} ${escapeHtml(lastName)} — ${escapeHtml(phone)}</p><p>Adresse : ${escapeHtml(address)}, ${escapeHtml(commune)}, ${escapeHtml(wilaya)}</p><pre>${escapeHtml(summary)}</pre><p>Sous-total : ${subtotal} DA<br>Promotions : -${discount} DA<br>Livraison : ${shippingCost} DA<br><strong>Total : ${total} DA</strong></p><a href="https://maison-fairouz.com/admin">Administration</a>`;
    try{const resp=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:`Bearer ${resendKey}`,"Content-Type":"application/json","Idempotency-Key":`maison-fairouz-order-${orderId}`},body:JSON.stringify({from:emailFrom,to:["dechemi.anis@gmail.com"],subject:`Nouvelle commande Maison Fairouz — ${firstName} ${lastName}`,text,html})});notificationSent=resp.ok;if(!resp.ok)console.error("Resend failed:",await resp.text());}catch(e){console.error("Resend request failed:",e);}
   }
