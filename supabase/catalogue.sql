@@ -83,8 +83,6 @@ create table if not exists public.coupons (
   discount_type text not null check (discount_type in ('percent','fixed')),
   discount_value integer not null check (discount_value > 0),
   min_subtotal integer not null default 0 check (min_subtotal >= 0),
-  usage_limit integer check (usage_limit is null or usage_limit > 0),
-  used_count integer not null default 0 check (used_count >= 0),
   starts_at timestamptz,
   ends_at timestamptz,
   active boolean not null default true,
@@ -149,30 +147,8 @@ as $$
     and subtotal_input >= c.min_subtotal
     and (c.starts_at is null or c.starts_at <= now())
     and (c.ends_at is null or c.ends_at >= now())
-    and (c.usage_limit is null or c.used_count < c.usage_limit);
-$$;
-
-create or replace function public.consume_coupon(code_input text)
-returns boolean
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare changed integer;
-begin
-  update public.coupons
-  set used_count = used_count + 1
-  where upper(code) = upper(trim(code_input))
-    and active = true
-    and (usage_limit is null or used_count < usage_limit)
-    and (starts_at is null or starts_at <= now())
-    and (ends_at is null or ends_at >= now());
-  get diagnostics changed = row_count;
-  return changed = 1;
-end;
+;
 $$;
 
 revoke all on function public.get_coupon_discount(text, integer) from public;
-revoke all on function public.consume_coupon(text) from public;
 grant execute on function public.get_coupon_discount(text, integer) to anon, authenticated;
-grant execute on function public.consume_coupon(text) to anon, authenticated;
