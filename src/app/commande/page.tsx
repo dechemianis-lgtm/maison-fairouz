@@ -7,7 +7,7 @@ import { useCart } from "@/components/CartProvider";
 import { getSupabase } from "@/lib/supabase";
 
 export default function CheckoutPage() {
-  const { items, totalPrice } = useCart();
+  const { items, totalPrice, clearCart } = useCart();
 
   const [form, setForm] = useState({
     firstName: "",
@@ -54,6 +54,7 @@ export default function CheckoutPage() {
         return;
       }
 
+      clearCart();
       setConfirmed(true);
     } catch (submitError) {
       console.error(submitError);
