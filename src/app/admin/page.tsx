@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useCallback, useEffect, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 
@@ -133,6 +135,7 @@ export default function AdminPage() {
             <p className="mt-2 text-sm text-gray-600">{userEmail}</p>
           </div>
           <div className="flex gap-2">
+            <Link href="/admin/catalogue" className="rounded-full bg-[#a17c3e] px-4 py-2 text-white">Catalogue & Stock</Link>
             <button onClick={() => void loadOrders()} className="rounded-full border border-[#183c2e] px-4 py-2">Actualiser</button>
             <button onClick={() => void signOut()} className="rounded-full bg-[#183c2e] px-4 py-2 text-white">Déconnexion</button>
           </div>
