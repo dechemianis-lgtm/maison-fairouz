@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 
-type ProductAlert = { id: string; name: string; stock: number | null; active: boolean };\n\ntype Order = {
+type ProductAlert = { id: string; name: string; stock: number | null; active: boolean };
+
+type Order = {
   id: string;
   created_at: string;
   first_name: string;
@@ -29,7 +31,8 @@ export default function AdminPage() {
   const [email, setEmail] = useState(ADMIN_EMAIL);
   const [password, setPassword] = useState("");
   const [userEmail, setUserEmail] = useState<string | null>(null);
-  const [orders, setOrders] = useState<Order[]>([]);\n  const [stockAlerts, setStockAlerts] = useState<ProductAlert[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [stockAlerts, setStockAlerts] = useState<ProductAlert[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -38,12 +41,13 @@ export default function AdminPage() {
   const loadOrders = useCallback(async () => {
     setLoading(true);
     setError("");
-    const { data, error: queryError } = await supabase
-      .from("orders")
-      .select("*")
-      .order("created_at", { ascending: false });
-    if (queryError) setError("Impossible de charger les commandes : " + queryError.message);
-    else setOrders((data ?? []) as Order[]);
+    const [ordersResult, productsResult] = await Promise.all([
+      supabase.from("orders").select("*").order("created_at", { ascending: false }),
+      supabase.from("products").select("id,name,stock,active").eq("active", true),
+    ]);
+    if (ordersResult.error) setError("Impossible de charger les commandes : " + ordersResult.error.message);
+    else setOrders((ordersResult.data ?? []) as Order[]);
+    if (!productsResult.error) setStockAlerts(((productsResult.data ?? []) as ProductAlert[]).filter((p) => p.stock !== null && p.stock <= 3));
     setLoading(false);
   }, [supabase]);
 
