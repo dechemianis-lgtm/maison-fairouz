@@ -12,6 +12,7 @@ export interface Product {
   featured?: boolean;
   stock?: number | null;
   active?: boolean;
+  originalPrice?: number;
 }
 
 export const products: Product[] = [
