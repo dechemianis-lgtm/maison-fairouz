@@ -141,6 +141,7 @@ export default function AdminPage() {
           <div className="flex gap-2">
             <Link href="/admin/catalogue" className="rounded-full bg-[#a17c3e] px-4 py-2 text-white">Catalogue & Stock</Link>
             <Link href="/admin/commerce" className="rounded-full border border-[#183c2e] px-4 py-2">Promotions & Livraison</Link>
+            <Link href="/admin/clients" className="rounded-full border border-[#183c2e] px-4 py-2">Clients</Link>
             <button onClick={() => void loadOrders()} className="rounded-full border border-[#183c2e] px-4 py-2">Actualiser</button>
             <button onClick={() => void signOut()} className="rounded-full bg-[#183c2e] px-4 py-2 text-white">Déconnexion</button>
           </div>
