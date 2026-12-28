@@ -11,6 +11,8 @@ export default function CheckoutPage() {
   const [supabase] = useState(() => getSupabase());
   const [shippingFee, setShippingFee] = useState<number | null>(null);
   const [shippingError, setShippingError] = useState("");
+  const [couponDiscount, setCouponDiscount] = useState(0);
+  const [couponMessage, setCouponMessage] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -33,11 +35,24 @@ export default function CheckoutPage() {
     commune: "",
     address: "",
     delivery: "domicile",
+    couponCode: "",
   });
 
   const [confirmed, setConfirmed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    const code = form.couponCode.trim().toUpperCase();
+    if (!code) { setCouponDiscount(0); setCouponMessage(""); return; }
+    supabase.rpc("get_coupon_discount", { code_input: code, subtotal_input: totalPrice }).then(({ data, error: couponError }) => {
+      if (!active) return;
+      if (couponError || data === null || data === undefined) { setCouponDiscount(0); setCouponMessage("Code promo invalide ou non applicable."); }
+      else { setCouponDiscount(Number(data) || 0); setCouponMessage("Code promo appliqué."); }
+    });
+    return () => { active = false; };
+  }, [form.couponCode, totalPrice, supabase]);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -215,6 +230,12 @@ export default function CheckoutPage() {
               </label>
             </div>
 
+            <div>
+              <label className="mb-2 block text-sm font-semibold">Code promo (facultatif)</label>
+              <input value={form.couponCode} onChange={(e) => setForm({ ...form, couponCode: e.target.value.toUpperCase() })} placeholder="Ex. FAIROUZ10" className="w-full rounded-xl border p-3" />
+              {couponMessage && <p className={couponDiscount > 0 ? "mt-1 text-sm text-green-700" : "mt-1 text-sm text-amber-700"}>{couponMessage}</p>}
+            </div>
+
             <div className="rounded-xl bg-[#f8f5ed] p-4">
               <p className="font-semibold">
                 Total des produits :{" "}
@@ -224,7 +245,7 @@ export default function CheckoutPage() {
                 Frais de livraison : {shippingFee === null ? "à confirmer" : new Intl.NumberFormat("fr-DZ").format(shippingFee) + " DA"}
               </p>
               {shippingError && <p className="mt-1 text-sm text-amber-700">{shippingError}</p>}
-              <p className="mt-2 font-semibold">Total estimé : {new Intl.NumberFormat("fr-DZ").format(totalPrice + (shippingFee ?? 0))} DA</p>
+              {couponDiscount > 0 && <p className="mt-2 text-sm text-green-700">Réduction code promo : -{new Intl.NumberFormat("fr-DZ").format(couponDiscount)} DA</p>}\n              <p className="mt-2 font-semibold">Total estimé : {new Intl.NumberFormat("fr-DZ").format(totalPrice - couponDiscount + (shippingFee ?? 0))} DA</p>
               <p className="mt-2 text-sm">
                 Paiement à la livraison.
               </p>
