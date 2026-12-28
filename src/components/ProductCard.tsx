@@ -55,7 +55,7 @@ export default function ProductCard({ product }: ProductCardProps) {
 
         <button
           onClick={() => addToCart(product)}
-          className="mt-5 w-full bg-[#183c2e] px-5 py-3 text-sm font-semibold tracking-wider text-white transition hover:bg-[#a17c3e]"
+          className="mt-5 w-full bg-[#183c2e] px-5 py-3 text-sm font-semibold tracking-wider text-white transition hover:bg-[#a17c3e] disabled:cursor-not-allowed disabled:bg-gray-400"
         >
           AJOUTER AU PANIER
         </button>
