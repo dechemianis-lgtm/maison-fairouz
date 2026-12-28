@@ -40,3 +40,18 @@ create policy "Public can submit orders"
 grant insert on public.orders to anon, authenticated;
 revoke all on public.orders from anon, authenticated;
 grant insert on public.orders to anon, authenticated;
+
+
+-- Accès privé à l'administration : seule cette adresse peut lire et gérer les commandes.
+drop policy if exists "Admin can read orders" on public.orders;
+create policy "Admin can read orders"
+  on public.orders for select to authenticated
+  using ((auth.jwt() ->> 'email') = 'dechemi.anis@gmail.com');
+
+drop policy if exists "Admin can update orders" on public.orders;
+create policy "Admin can update orders"
+  on public.orders for update to authenticated
+  using ((auth.jwt() ->> 'email') = 'dechemi.anis@gmail.com')
+  with check ((auth.jwt() ->> 'email') = 'dechemi.anis@gmail.com');
+
+grant select, update on public.orders to authenticated;
