@@ -1,12 +1,29 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useCart } from "@/components/CartProvider";
+import { getSupabase } from "@/lib/supabase";
 
 export default function CheckoutPage() {
   const { items, totalPrice, clearCart } = useCart();
+  const [supabase] = useState(() => getSupabase());
+  const [shippingFee, setShippingFee] = useState<number | null>(null);
+  const [shippingError, setShippingError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    if (!form.wilaya.trim()) { setShippingFee(null); setShippingError(""); return; }
+    supabase.from("shipping_rates").select("wilaya,home_fee,office_fee").eq("active", true).then(({ data, error: queryError }) => {
+      if (!active) return;
+      if (queryError) { setShippingFee(null); setShippingError("Les tarifs de livraison ne sont pas encore chargés."); return; }
+      const rate = (data ?? []).find((r) => r.wilaya.trim().toLocaleLowerCase("fr") === form.wilaya.trim().toLocaleLowerCase("fr"));
+      if (!rate) { setShippingFee(null); setShippingError("Tarif non configuré pour cette wilaya. Contactez-nous."); }
+      else { setShippingFee(form.delivery === "bureau" ? rate.office_fee : rate.home_fee); setShippingError(""); }
+    });
+    return () => { active = false; };
+  }, [form.wilaya, form.delivery, supabase]);
 
   const [form, setForm] = useState({
     firstName: "",
@@ -204,8 +221,10 @@ export default function CheckoutPage() {
                 {new Intl.NumberFormat("fr-DZ").format(totalPrice)} DA
               </p>
               <p className="mt-2 text-sm text-gray-600">
-                Livraison à calculer selon la wilaya.
+                Frais de livraison : {shippingFee === null ? "à confirmer" : new Intl.NumberFormat("fr-DZ").format(shippingFee) + " DA"}
               </p>
+              {shippingError && <p className="mt-1 text-sm text-amber-700">{shippingError}</p>}
+              <p className="mt-2 font-semibold">Total estimé : {new Intl.NumberFormat("fr-DZ").format(totalPrice + (shippingFee ?? 0))} DA</p>
               <p className="mt-2 text-sm">
                 Paiement à la livraison.
               </p>
@@ -217,7 +236,7 @@ export default function CheckoutPage() {
 
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || shippingFee === null}
               className="w-full rounded-full bg-[#183c2e] px-6 py-4 font-semibold text-white disabled:opacity-60"
             >
               {submitting ? "Enregistrement..." : "Confirmer ma commande"}
