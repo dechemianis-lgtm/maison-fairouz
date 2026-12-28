@@ -72,7 +72,7 @@ export async function POST(request: Request) {
    coupon_code_input:couponCode||null,
    coupon_subtotal_input:subtotal-promoDiscount
   });
-  if(insertError){console.error("Atomic order creation failed:",insertError);const msg=insertError.message??"";if(msg.includes("STOCK_INSUFFICIENT"))return NextResponse.json({success:false,error:"Le stock vient de changer. Vérifiez votre panier."},{status:409});if(msg.includes("COUPON_INVALID")||msg.includes("COUPON_LIMIT"))return NextResponse.json({success:false,error:"Code promo invalide, expiré ou déjà utilisé au maximum."},{status:400});return NextResponse.json({success:false,error:"Impossible d'enregistrer la commande."},{status:500});}
+  if(insertError){console.error("Atomic order creation failed:",insertError);const msg=insertError.message??"";if(msg.includes("STOCK_INSUFFICIENT")||msg.includes("PRODUCT_UNAVAILABLE"))return NextResponse.json({success:false,error:"Un produit vient de changer ou n'est plus disponible. Vérifiez votre panier."},{status:409});if(msg.includes("COUPON_INVALID")||msg.includes("COUPON_LIMIT"))return NextResponse.json({success:false,error:"Code promo invalide, expiré ou déjà utilisé au maximum."},{status:400});return NextResponse.json({success:false,error:"Impossible d'enregistrer la commande."},{status:500});}
   let notificationSent=false;
   const resendKey=process.env.RESEND_API_KEY, emailFrom=process.env.EMAIL_FROM;
   if(resendKey&&emailFrom){
