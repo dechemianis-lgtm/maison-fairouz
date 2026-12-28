@@ -68,11 +68,14 @@ export async function POST(request: Request) {
    payment:"Paiement à la livraison"
   });
   if(insertError){console.error("Supabase order insert failed:",insertError);return NextResponse.json({success:false,error:"Impossible d'enregistrer la commande."},{status:500});}
-  if(couponCode){const {data:consumed,error:consumeError}=await db.rpc("consume_coupon",{code_input:couponCode});if(consumeError||consumed!==true)console.error("Coupon usage could not be recorded:",consumeError);}\n  let notificationSent=false;
+  if(couponCode){const {data:consumed,error:consumeError}=await db.rpc("consume_coupon",{code_input:couponCode});if(consumeError||consumed!==true)console.error("Coupon usage could not be recorded:",consumeError);}
+  let notificationSent=false;
   const resendKey=process.env.RESEND_API_KEY, emailFrom=process.env.EMAIL_FROM;
   if(resendKey&&emailFrom){
-   const summary=normalized.map(x=>`- ${x.name} × ${x.quantity} : ${x.line_total} DA`).join("\n");
-   const text=["Nouvelle commande Maison Fairouz",`Commande : ${orderId}`,`Client : ${firstName} ${lastName}`,`Téléphone : ${phone}`,`Adresse : ${address}, ${commune}, ${wilaya}`,`Livraison : ${delivery==="bureau"?"Bureau":"Domicile"}`,summary,`Sous-total : ${subtotal} DA`,`Promotions et code promo : -${discount} DA`,`Livraison : ${shippingCost} DA`,`TOTAL : ${total} DA`,"", "Administration : https://maison-fairouz.com/admin"].join("\n");
+   const summary=normalized.map(x=>`- ${x.name} × ${x.quantity} : ${x.line_total} DA`).join("
+");
+   const text=["Nouvelle commande Maison Fairouz",`Commande : ${orderId}`,`Client : ${firstName} ${lastName}`,`Téléphone : ${phone}`,`Adresse : ${address}, ${commune}, ${wilaya}`,`Livraison : ${delivery==="bureau"?"Bureau":"Domicile"}`,summary,`Sous-total : ${subtotal} DA`,`Promotions et code promo : -${discount} DA`,`Livraison : ${shippingCost} DA`,`TOTAL : ${total} DA`,"", "Administration : https://maison-fairouz.com/admin"].join("
+");
    const html=`<h1>Nouvelle commande Maison Fairouz</h1><p>Commande : ${escapeHtml(orderId)}</p><p>Client : ${escapeHtml(firstName)} ${escapeHtml(lastName)} — ${escapeHtml(phone)}</p><p>Adresse : ${escapeHtml(address)}, ${escapeHtml(commune)}, ${escapeHtml(wilaya)}</p><pre>${escapeHtml(summary)}</pre><p>Sous-total : ${subtotal} DA<br>Promotions : -${discount} DA<br>Livraison : ${shippingCost} DA<br><strong>Total : ${total} DA</strong></p><a href="https://maison-fairouz.com/admin">Administration</a>`;
    try{const resp=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:`Bearer ${resendKey}`,"Content-Type":"application/json","Idempotency-Key":`maison-fairouz-order-${orderId}`},body:JSON.stringify({from:emailFrom,to:["dechemi.anis@gmail.com"],subject:`Nouvelle commande Maison Fairouz — ${firstName} ${lastName}`,text,html})});notificationSent=resp.ok;if(!resp.ok)console.error("Resend failed:",await resp.text());}catch(e){console.error("Resend request failed:",e);}
   }
