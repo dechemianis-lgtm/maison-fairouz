@@ -62,12 +62,17 @@ export async function POST(request: Request) {
   const orderId=crypto.randomUUID(), createdAt=new Date().toISOString();
   const customerKey=phone.replace(/\D/g,"");
   const items=normalized.map(x=>({productId:x.id,name:x.name,unitPrice:x.price,quantity:x.quantity,discountPerUnit:x.unit_discount,lineTotal:x.line_total}));
-  const {error:insertError}=await db.from("orders").insert({
-   id:orderId,first_name:firstName,last_name:lastName,phone,wilaya,commune,address,delivery,items,
-   subtotal,shipping_cost:shippingCost,discount,coupon_code:couponCode||null,customer_key:customerKey,total,
-   payment:"Paiement à la livraison"
+  const {data:createdOrderId,error:insertError}=await db.rpc("create_order_with_stock",{
+   order_data:{
+    id:orderId,first_name:firstName,last_name:lastName,phone,wilaya,commune,address,delivery,items,
+    subtotal,shipping_cost:shippingCost,discount,coupon_code:couponCode||null,customer_key:customerKey,total,
+    payment:"Paiement à la livraison"
+   },
+   inventory_items:normalized.map(x=>({productId:x.id,quantity:x.quantity})),
+   coupon_code_input:couponCode||null,
+   coupon_subtotal_input:subtotal-promoDiscount
   });
-  if(insertError){console.error("Supabase order insert failed:",insertError);return NextResponse.json({success:false,error:"Impossible d'enregistrer la commande."},{status:500});}
+  if(insertError){console.error("Atomic order creation failed:",insertError);const msg=insertError.message??"";if(msg.includes("STOCK_INSUFFICIENT"))return NextResponse.json({success:false,error:"Le stock vient de changer. Vérifiez votre panier."},{status:409});if(msg.includes("COUPON_INVALID")||msg.includes("COUPON_LIMIT"))return NextResponse.json({success:false,error:"Code promo invalide, expiré ou déjà utilisé au maximum."},{status:400});return NextResponse.json({success:false,error:"Impossible d'enregistrer la commande."},{status:500});}
   let notificationSent=false;
   const resendKey=process.env.RESEND_API_KEY, emailFrom=process.env.EMAIL_FROM;
   if(resendKey&&emailFrom){
