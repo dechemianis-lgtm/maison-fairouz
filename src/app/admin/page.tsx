@@ -148,7 +148,10 @@ export default function AdminPage() {
         <div className="mt-8 flex flex-wrap gap-3">
           <div className="rounded-2xl bg-white px-5 py-4"><p className="text-sm text-gray-500">Total commandes</p><p className="mt-1 text-2xl font-semibold">{orders.length}</p></div>
           <div className="rounded-2xl bg-white px-5 py-4"><p className="text-sm text-gray-500">Nouvelles</p><p className="mt-1 text-2xl font-semibold">{orders.filter((o) => o.status === "Nouvelle").length}</p></div>
+          <div className="rounded-2xl bg-white px-5 py-4"><p className="text-sm text-gray-500">Chiffre d’affaires</p><p className="mt-1 text-2xl font-semibold">{new Intl.NumberFormat("fr-DZ").format(orders.filter((o) => o.status !== "Annulée").reduce((sum,o)=>sum+Number(o.total),0))} DA</p></div>
+          <div className="rounded-2xl bg-white px-5 py-4"><p className="text-sm text-gray-500">Clients</p><p className="mt-1 text-2xl font-semibold">{new Set(orders.map(o=>o.phone)).size}</p></div>
         </div>
+        {stockAlerts.length > 0 && <section className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-5"><h2 className="font-semibold text-amber-900">Alertes de stock (3 unités ou moins)</h2><ul className="mt-2 list-inside list-disc text-sm text-amber-900">{stockAlerts.map(p=><li key={p.id}>{p.name} : {p.stock === 0 ? "rupture" : p.stock + " restant(s)"}</li>)}</ul></section>}
         {error && <p role="alert" className="mt-5 rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p>}
         {notice && <p role="status" className="mt-5 rounded-xl bg-green-50 p-4 text-sm text-green-800">{notice}</p>}
         {loading ? <p className="mt-8">Chargement des commandes…</p> : orders.length === 0 ? <p className="mt-8 rounded-2xl bg-white p-8">Aucune commande pour le moment.</p> : (
