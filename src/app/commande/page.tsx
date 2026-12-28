@@ -4,7 +4,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useCart } from "@/components/CartProvider";
-import { supabase } from "@/lib/supabase";
+import { getSupabase } from "@/lib/supabase";
 
 export default function CheckoutPage() {
   const { items, totalPrice } = useCart();
@@ -31,30 +31,38 @@ export default function CheckoutPage() {
     setSubmitting(true);
     setError("");
 
-    const { error: databaseError } = await supabase
-      .from("orders")
-      .insert({
-        first_name: form.firstName,
-        last_name: form.lastName,
-        phone: form.phone,
-        wilaya: form.wilaya,
-        commune: form.commune,
-        address: form.address,
-        delivery: form.delivery,
-        items: items,
-        total: totalPrice,
-        payment: "Paiement à la livraison",
-      });
+    try {
+      const supabase = getSupabase();
+      const { error: databaseError } = await supabase
+        .from("orders")
+        .insert({
+          first_name: form.firstName,
+          last_name: form.lastName,
+          phone: form.phone,
+          wilaya: form.wilaya,
+          commune: form.commune,
+          address: form.address,
+          delivery: form.delivery,
+          items: items,
+          total: totalPrice,
+          payment: "Paiement à la livraison",
+        });
 
-    if (databaseError) {
-      console.error(databaseError);
-      setError("Impossible d'enregistrer votre commande. Veuillez réessayer.");
+      if (databaseError) {
+        console.error(databaseError);
+        setError("Impossible d'enregistrer votre commande. Veuillez réessayer.");
+        return;
+      }
+
+      setConfirmed(true);
+    } catch (submitError) {
+      console.error(submitError);
+      setError(
+        "La commande n'est pas encore configurée. Veuillez réessayer plus tard."
+      );
+    } finally {
       setSubmitting(false);
-      return;
     }
-
-    setConfirmed(true);
-    setSubmitting(false);
   }
 
   if (confirmed) {
