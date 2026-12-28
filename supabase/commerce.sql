@@ -70,7 +70,7 @@ create policy "Admin manages coupons" on public.coupons
 grant select on public.shipping_rates, public.promotions to anon, authenticated;
 grant select on public.coupons to authenticated;
 grant insert, update, delete on public.shipping_rates, public.promotions, public.coupons to authenticated;
-grant update (subtotal, shipping_cost, discount, coupon_code, customer_key) on public.orders to anon, authenticated;
+revoke update (subtotal, shipping_cost, discount, coupon_code, customer_key) on public.orders from anon, authenticated;
 
 create index if not exists orders_customer_key_idx on public.orders(customer_key);
 create index if not exists orders_created_at_idx on public.orders(created_at desc);
