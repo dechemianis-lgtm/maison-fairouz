@@ -53,7 +53,9 @@ export default function ProductCard({ product }: ProductCardProps) {
           </span>
         </div>
 
+        {product.stock === 0 && <p className="mt-4 text-center text-sm font-semibold text-red-700">RUPTURE DE STOCK</p>}
         <button
+          disabled={product.stock === 0}
           onClick={() => addToCart(product)}
           className="mt-5 w-full bg-[#183c2e] px-5 py-3 text-sm font-semibold tracking-wider text-white transition hover:bg-[#a17c3e] disabled:cursor-not-allowed disabled:bg-gray-400"
         >
