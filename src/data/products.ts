@@ -9,7 +9,9 @@ export interface Product {
   price: number;
   weight: number;
   image: string;
-  featured?: boolean;\n  stock?: number | null;\n  active?: boolean;
+  featured?: boolean;
+  stock?: number | null;
+  active?: boolean;
 }
 
 export const products: Product[] = [
