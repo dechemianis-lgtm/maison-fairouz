@@ -62,17 +62,39 @@ create policy "Admin manages promotions" on public.promotions
   for all to authenticated using ((auth.jwt() ->> 'email') = 'dechemi.anis@gmail.com')
   with check ((auth.jwt() ->> 'email') = 'dechemi.anis@gmail.com');
 
-drop policy if exists "Public can read active coupons" on public.coupons;
-create policy "Public can read active coupons" on public.coupons
-  for select to anon, authenticated using (active or (auth.jwt() ->> 'email') = 'dechemi.anis@gmail.com');
 drop policy if exists "Admin manages coupons" on public.coupons;
 create policy "Admin manages coupons" on public.coupons
   for all to authenticated using ((auth.jwt() ->> 'email') = 'dechemi.anis@gmail.com')
   with check ((auth.jwt() ->> 'email') = 'dechemi.anis@gmail.com');
 
-grant select on public.shipping_rates, public.promotions, public.coupons to anon, authenticated;
+grant select on public.shipping_rates, public.promotions to anon, authenticated;
+grant select on public.coupons to authenticated;
 grant insert, update, delete on public.shipping_rates, public.promotions, public.coupons to authenticated;
 grant update (subtotal, shipping_cost, discount, coupon_code, customer_key) on public.orders to anon, authenticated;
 
 create index if not exists orders_customer_key_idx on public.orders(customer_key);
 create index if not exists orders_created_at_idx on public.orders(created_at desc);
+
+
+-- Validation privée d'un code promo : les visiteurs ne peuvent pas lister les codes.
+create or replace function public.get_coupon_discount(code_input text, subtotal_input integer)
+returns integer
+language sql
+security definer
+set search_path = public
+as $$
+  select case
+    when c.id is null then null
+    when c.discount_type = 'percent' then least(subtotal_input, floor(subtotal_input * least(c.discount_value,100) / 100.0)::integer)
+    else least(subtotal_input, c.discount_value)
+  end
+  from (select 1) seed
+  left join public.coupons c on upper(c.code) = upper(trim(code_input))
+    and c.active = true
+    and subtotal_input >= c.min_subtotal
+    and (c.starts_at is null or c.starts_at <= now())
+    and (c.ends_at is null or c.ends_at >= now());
+$$;
+
+revoke all on function public.get_coupon_discount(text, integer) from public;
+grant execute on function public.get_coupon_discount(text, integer) to anon, authenticated;
