@@ -68,7 +68,6 @@ export async function POST(request: Request) {
    payment:"Paiement à la livraison"
   });
   if(insertError){console.error("Supabase order insert failed:",insertError);return NextResponse.json({success:false,error:"Impossible d'enregistrer la commande."},{status:500});}
-  if(couponCode){const {data:consumed,error:consumeError}=await db.rpc("consume_coupon",{code_input:couponCode});if(consumeError||consumed!==true)console.error("Coupon usage could not be recorded:",consumeError);}
   let notificationSent=false;
   const resendKey=process.env.RESEND_API_KEY, emailFrom=process.env.EMAIL_FROM;
   if(resendKey&&emailFrom){
