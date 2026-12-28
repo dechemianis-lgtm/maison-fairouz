@@ -69,9 +69,12 @@ export async function POST(request: Request) {
     }
 
     const supabase = createClient(supabaseUrl, supabaseKey);
-    const { data: order, error: databaseError } = await supabase
+    const orderId = crypto.randomUUID();
+    const orderCreatedAt = new Date().toISOString();
+    const { error: databaseError } = await supabase
       .from("orders")
       .insert({
+        id: orderId,
         first_name: firstName,
         last_name: lastName,
         phone,
@@ -83,10 +86,9 @@ export async function POST(request: Request) {
         total,
         payment: "Paiement à la livraison",
       })
-      .select("id, created_at")
-      .single();
+      ;
 
-    if (databaseError || !order) {
+    if (databaseError) {
       console.error("Supabase order insert failed:", databaseError);
       return NextResponse.json({ success: false }, { status: 500 });
     }
@@ -100,8 +102,8 @@ export async function POST(request: Request) {
       const text = [
         "Nouvelle commande Maison Fairouz",
         "",
-        `Commande : ${order.id}`,
-        `Date : ${order.created_at}`,
+        `Commande : ${orderId}`,
+        `Date : ${orderCreatedAt}`,
         `Client : ${firstName} ${lastName}`,
         `Téléphone : ${phone}`,
         `Wilaya : ${wilaya}`,
@@ -118,8 +120,8 @@ export async function POST(request: Request) {
       ].join("\n");
 
       const html = `<h1>Nouvelle commande Maison Fairouz</h1>
-<p><strong>Commande :</strong> ${escapeHtml(String(order.id))}</p>
-<p><strong>Date :</strong> ${escapeHtml(String(order.created_at))}</p>
+<p><strong>Commande :</strong> ${escapeHtml(String(orderId))}</p>
+<p><strong>Date :</strong> ${escapeHtml(String(orderCreatedAt))}</p>
 <h2>Client</h2>
 <p>${escapeHtml(firstName)} ${escapeHtml(lastName)}<br>
 Téléphone : ${escapeHtml(phone)}<br>
@@ -139,7 +141,7 @@ Adresse : ${escapeHtml(address)}</p>
           headers: {
             Authorization: `Bearer ${resendApiKey}`,
             "Content-Type": "application/json",
-            "Idempotency-Key": `maison-fairouz-order-${order.id}`,
+            "Idempotency-Key": `maison-fairouz-order-${orderId}`,
           },
           body: JSON.stringify({
             from: emailFrom,
@@ -162,7 +164,7 @@ Adresse : ${escapeHtml(address)}</p>
       console.warn("Order saved, but email notification is not configured yet.");
     }
 
-    return NextResponse.json({ success: true, notificationSent });
+    return NextResponse.json({ success: true, notificationSent, orderId });
   } catch (error) {
     console.error("Order API error:", error);
     return NextResponse.json({ success: false }, { status: 500 });
