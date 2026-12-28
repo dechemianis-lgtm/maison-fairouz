@@ -26,6 +26,19 @@ type Order = {
 const ADMIN_EMAIL = "dechemi.anis@gmail.com";
 const STATUSES = ["Nouvelle", "Confirmée", "En préparation", "Expédiée", "Livrée", "Annulée"];
 
+function printReceipt(order: Order) {
+  const popup = window.open("", "_blank", "width=800,height=700");
+  if (!popup) return;
+  const esc = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch] ?? ch));
+  const items = Array.isArray(order.items) ? order.items : [];
+  const rows = items.map((item) => {
+    const line = item as Record<string, unknown>;
+    return "<tr><td>"+esc(line.name ?? line.productId ?? "Article")+"</td><td>"+esc(line.quantity ?? 1)+"</td><td>"+esc(line.unitPrice ?? "")+" DA</td><td>"+esc(line.lineTotal ?? "")+" DA</td></tr>";
+  }).join("");
+  popup.document.write("<!doctype html><html lang='fr'><head><meta charset='utf-8'><title>Reçu Maison Fairouz</title><style>body{font-family:Arial,sans-serif;color:#183c2e;padding:36px}h1{font-family:Georgia,serif}table{width:100%;border-collapse:collapse;margin-top:24px}td,th{border-bottom:1px solid #ddd;padding:10px;text-align:left}.total{text-align:right;font-size:20px;font-weight:bold;margin-top:24px}.muted{color:#666}</style></head><body><h1>MAISON FAIROUZ</h1><p class='muted'>Reçu de commande</p><p><strong>Commande :</strong> "+esc(order.id)+"<br><strong>Date :</strong> "+esc(new Date(order.created_at).toLocaleString("fr-FR"))+"</p><h2>Client</h2><p>"+esc(order.first_name)+" "+esc(order.last_name)+"<br>"+esc(order.phone)+"<br>"+esc(order.address)+", "+esc(order.commune)+", "+esc(order.wilaya)+"</p><table><thead><tr><th>Article</th><th>Qté</th><th>Prix</th><th>Total</th></tr></thead><tbody>"+rows+"</tbody></table><p class='total'>Total payé à la livraison : "+esc(order.total)+" DA</p><p class='muted'>Paiement à la livraison · Maison Fairouz</p><script>window.onload=()=>window.print()</script></body></html>");
+  popup.document.close();
+}
+
 export default function AdminPage() {
   const [supabase] = useState(() => getSupabase());
   const [email, setEmail] = useState(ADMIN_EMAIL);
@@ -167,7 +180,7 @@ export default function AdminPage() {
                   <p><strong>Adresse :</strong> {order.address}, {order.commune}, {order.wilaya}</p>
                   <p><strong>Livraison :</strong> {order.delivery === "domicile" ? "À domicile" : "Bureau du transporteur"}</p>
                 </div>
-                <div className="mt-4 rounded-xl bg-[#f8f5ed] p-4"><p className="font-semibold">Articles commandés</p><pre className="mt-2 overflow-x-auto whitespace-pre-wrap text-xs">{JSON.stringify(order.items, null, 2)}</pre><button onClick={() => window.print()} className="mt-3 rounded-full border border-[#183c2e] px-4 py-2 text-sm print:hidden">Imprimer / enregistrer en PDF</button></div>
+                <div className="mt-4 rounded-xl bg-[#f8f5ed] p-4"><p className="font-semibold">Articles commandés</p><pre className="mt-2 overflow-x-auto whitespace-pre-wrap text-xs">{JSON.stringify(order.items, null, 2)}</pre><button onClick={() => printReceipt(order)} className="mt-3 rounded-full border border-[#183c2e] px-4 py-2 text-sm">Imprimer le reçu / PDF</button></div>
                 <div className="mt-4 flex flex-wrap items-center gap-3">
                   <label className="text-sm font-semibold" htmlFor={order.id}>Statut</label>
                   <select id={order.id} value={order.status} disabled={busyId === order.id} onChange={(e) => void changeStatus(order.id, e.target.value)} className="rounded-xl border border-gray-200 bg-white p-2 text-sm">
