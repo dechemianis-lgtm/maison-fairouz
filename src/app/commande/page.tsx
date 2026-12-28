@@ -4,7 +4,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useCart } from "@/components/CartProvider";
-import { getSupabase } from "@/lib/supabase";
 
 export default function CheckoutPage() {
   const { items, totalPrice, clearCart } = useCart();
@@ -32,24 +31,25 @@ export default function CheckoutPage() {
     setError("");
 
     try {
-      const supabase = getSupabase();
-      const { error: databaseError } = await supabase
-        .from("orders")
-        .insert({
-          first_name: form.firstName,
-          last_name: form.lastName,
+      const response = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          firstName: form.firstName,
+          lastName: form.lastName,
           phone: form.phone,
           wilaya: form.wilaya,
           commune: form.commune,
           address: form.address,
           delivery: form.delivery,
-          items: items,
+          items,
           total: totalPrice,
-          payment: "Paiement à la livraison",
-        });
+        }),
+      });
 
-      if (databaseError) {
-        console.error(databaseError);
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        console.error("Order submission failed:", result);
         setError("Impossible d'enregistrer votre commande. Veuillez réessayer.");
         return;
       }
