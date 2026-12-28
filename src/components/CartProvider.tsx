@@ -1,4 +1,3 @@
-
 "use client";
 
 import {
@@ -20,11 +19,30 @@ interface CartContextType {
   addToCart: (product: Product) => void;
   removeFromCart: (productId: string) => void;
   updateQuantity: (productId: string, quantity: number) => void;
+  clearCart: () => void;
   totalItems: number;
   totalPrice: number;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
+
+function isCartItem(value: unknown): value is CartItem {
+  if (!value || typeof value !== "object") return false;
+
+  const item = value as Partial<CartItem>;
+  const product = item.product as Partial<Product> | undefined;
+
+  return Boolean(
+    product &&
+      typeof product.id === "string" &&
+      typeof product.name === "string" &&
+      typeof product.price === "number" &&
+      Number.isFinite(product.price) &&
+      product.price >= 0 &&
+      Number.isInteger(item.quantity) &&
+      (item.quantity ?? 0) > 0
+  );
+}
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
@@ -34,7 +52,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
     try {
       const savedCart = localStorage.getItem("maison-fairouz-cart");
       if (savedCart) {
-        setItems(JSON.parse(savedCart));
+        const parsed: unknown = JSON.parse(savedCart);
+        setItems(Array.isArray(parsed) ? parsed.filter(isCartItem) : []);
       }
     } catch {
       localStorage.removeItem("maison-fairouz-cart");
@@ -44,15 +63,17 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (loaded) {
-      localStorage.setItem("maison-fairouz-cart", JSON.stringify(items));
+      try {
+        localStorage.setItem("maison-fairouz-cart", JSON.stringify(items));
+      } catch (storageError) {
+        console.error("Impossible de sauvegarder le panier.", storageError);
+      }
     }
   }, [items, loaded]);
 
   function addToCart(product: Product) {
     setItems((current) => {
-      const existing = current.find(
-        (item) => item.product.id === product.id
-      );
+      const existing = current.find((item) => item.product.id === product.id);
 
       if (existing) {
         return current.map((item) =>
@@ -80,11 +101,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
     setItems((current) =>
       current.map((item) =>
-        item.product.id === productId
-          ? { ...item, quantity }
-          : item
+        item.product.id === productId ? { ...item, quantity } : item
       )
     );
+  }
+
+  function clearCart() {
+    setItems([]);
   }
 
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
@@ -100,6 +123,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         addToCart,
         removeFromCart,
         updateQuantity,
+        clearCart,
         totalItems,
         totalPrice,
       }}
