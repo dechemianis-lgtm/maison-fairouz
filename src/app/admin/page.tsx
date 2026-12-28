@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 
-type Order = {
+type ProductAlert = { id: string; name: string; stock: number | null; active: boolean };\n\ntype Order = {
   id: string;
   created_at: string;
   first_name: string;
@@ -29,7 +29,7 @@ export default function AdminPage() {
   const [email, setEmail] = useState(ADMIN_EMAIL);
   const [password, setPassword] = useState("");
   const [userEmail, setUserEmail] = useState<string | null>(null);
-  const [orders, setOrders] = useState<Order[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);\n  const [stockAlerts, setStockAlerts] = useState<ProductAlert[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -159,7 +159,7 @@ export default function AdminPage() {
                   <p><strong>Adresse :</strong> {order.address}, {order.commune}, {order.wilaya}</p>
                   <p><strong>Livraison :</strong> {order.delivery === "domicile" ? "À domicile" : "Bureau du transporteur"}</p>
                 </div>
-                <div className="mt-4 rounded-xl bg-[#f8f5ed] p-4"><p className="font-semibold">Articles commandés</p><pre className="mt-2 overflow-x-auto whitespace-pre-wrap text-xs">{JSON.stringify(order.items, null, 2)}</pre></div>
+                <div className="mt-4 rounded-xl bg-[#f8f5ed] p-4"><p className="font-semibold">Articles commandés</p><pre className="mt-2 overflow-x-auto whitespace-pre-wrap text-xs">{JSON.stringify(order.items, null, 2)}</pre><button onClick={() => window.print()} className="mt-3 rounded-full border border-[#183c2e] px-4 py-2 text-sm print:hidden">Imprimer / enregistrer en PDF</button></div>
                 <div className="mt-4 flex flex-wrap items-center gap-3">
                   <label className="text-sm font-semibold" htmlFor={order.id}>Statut</label>
                   <select id={order.id} value={order.status} disabled={busyId === order.id} onChange={(e) => void changeStatus(order.id, e.target.value)} className="rounded-xl border border-gray-200 bg-white p-2 text-sm">
