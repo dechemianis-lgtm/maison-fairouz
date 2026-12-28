@@ -1,13 +1,14 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useCart } from "@/components/CartProvider";
+import { getSupabase } from "@/lib/supabase";
 
 export default function CheckoutPage() {
   const { items, totalPrice, clearCart } = useCart();
-
+  const [supabase] = useState(() => getSupabase());
   const [form, setForm] = useState({
     firstName: "",
     lastName: "",
@@ -16,11 +17,42 @@ export default function CheckoutPage() {
     commune: "",
     address: "",
     delivery: "domicile",
+    couponCode: "",
   });
+
+  const [shippingFee, setShippingFee] = useState<number | null>(null);
+  const [shippingError, setShippingError] = useState("");
+  const [couponDiscount, setCouponDiscount] = useState(0);
+  const [couponMessage, setCouponMessage] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    if (!form.wilaya.trim()) { setShippingFee(null); setShippingError(""); return; }
+    supabase.from("shipping_rates").select("wilaya,home_fee,office_fee").eq("active", true).then(({ data, error: queryError }) => {
+      if (!active) return;
+      if (queryError) { setShippingFee(null); setShippingError("Les tarifs de livraison ne sont pas encore chargés."); return; }
+      const rate = (data ?? []).find((r) => r.wilaya.trim().toLocaleLowerCase("fr") === form.wilaya.trim().toLocaleLowerCase("fr"));
+      if (!rate) { setShippingFee(null); setShippingError("Tarif non configuré pour cette wilaya. Contactez-nous."); }
+      else { setShippingFee(form.delivery === "bureau" ? rate.office_fee : rate.home_fee); setShippingError(""); }
+    });
+    return () => { active = false; };
+  }, [form.wilaya, form.delivery, supabase]);
 
   const [confirmed, setConfirmed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    const code = form.couponCode.trim().toUpperCase();
+    if (!code) { setCouponDiscount(0); setCouponMessage(""); return; }
+    supabase.rpc("get_coupon_discount", { code_input: code, subtotal_input: totalPrice }).then(({ data, error: couponError }) => {
+      if (!active) return;
+      if (couponError || data === null || data === undefined) { setCouponDiscount(0); setCouponMessage("Code promo invalide ou non applicable."); }
+      else { setCouponDiscount(Number(data) || 0); setCouponMessage("Code promo appliqué."); }
+    });
+    return () => { active = false; };
+  }, [form.couponCode, totalPrice, supabase]);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -43,6 +75,7 @@ export default function CheckoutPage() {
           address: form.address,
           delivery: form.delivery,
           items,
+          couponCode: form.couponCode,
           total: totalPrice,
         }),
       });
@@ -198,14 +231,23 @@ export default function CheckoutPage() {
               </label>
             </div>
 
+            <div>
+              <label className="mb-2 block text-sm font-semibold">Code promo (facultatif)</label>
+              <input value={form.couponCode} onChange={(e) => setForm({ ...form, couponCode: e.target.value.toUpperCase() })} placeholder="Ex. FAIROUZ10" className="w-full rounded-xl border p-3" />
+              {couponMessage && <p className={couponDiscount > 0 ? "mt-1 text-sm text-green-700" : "mt-1 text-sm text-amber-700"}>{couponMessage}</p>}
+            </div>
+
             <div className="rounded-xl bg-[#f8f5ed] p-4">
               <p className="font-semibold">
                 Total des produits :{" "}
                 {new Intl.NumberFormat("fr-DZ").format(totalPrice)} DA
               </p>
               <p className="mt-2 text-sm text-gray-600">
-                Livraison à calculer selon la wilaya.
+                Frais de livraison : {shippingFee === null ? "à confirmer" : new Intl.NumberFormat("fr-DZ").format(shippingFee) + " DA"}
               </p>
+              {shippingError && <p className="mt-1 text-sm text-amber-700">{shippingError}</p>}
+              {couponDiscount > 0 && <p className="mt-2 text-sm text-green-700">Réduction code promo : -{new Intl.NumberFormat("fr-DZ").format(couponDiscount)} DA</p>}
+              <p className="mt-2 font-semibold">Total estimé : {new Intl.NumberFormat("fr-DZ").format(totalPrice - couponDiscount + (shippingFee ?? 0))} DA</p>
               <p className="mt-2 text-sm">
                 Paiement à la livraison.
               </p>
@@ -217,7 +259,7 @@ export default function CheckoutPage() {
 
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || shippingFee === null}
               className="w-full rounded-full bg-[#183c2e] px-6 py-4 font-semibold text-white disabled:opacity-60"
             >
               {submitting ? "Enregistrement..." : "Confirmer ma commande"}

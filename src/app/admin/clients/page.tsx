@@ -1,0 +1,18 @@
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { getSupabase } from "@/lib/supabase";
+const ADMIN_EMAIL="dechemi.anis@gmail.com";
+type Order={id:string;created_at:string;first_name:string;last_name:string;phone:string;wilaya:string;commune:string;address:string;total:number;status:string};
+export default function ClientsAdminPage(){
+ const [supabase]=useState(()=>getSupabase());const [authorized,setAuthorized]=useState(false);const [orders,setOrders]=useState<Order[]>([]);const [search,setSearch]=useState("");const [selected,setSelected]=useState<string|null>(null);const [error,setError]=useState("");
+ useEffect(()=>{supabase.auth.getSession().then(async({data})=>{if(data.session?.user.email!==ADMIN_EMAIL)return;setAuthorized(true);const {data:rows,error:e}=await supabase.from("orders").select("id,created_at,first_name,last_name,phone,wilaya,commune,address,total,status").order("created_at",{ascending:false});if(e)setError(e.message);else setOrders((rows??[]) as Order[]);});},[supabase]);
+ const clients=useMemo(()=>{const map=new Map<string,{phone:string;name:string;orders:Order[];total:number}>();for(const o of orders){const k=o.phone;const v=map.get(k)??{phone:k,name:o.first_name+" "+o.last_name,orders:[],total:0};v.orders.push(o);if(o.status!=="Annulée")v.total+=Number(o.total);map.set(k,v);}return [...map.values()].filter(c=>(c.name+" "+c.phone).toLowerCase().includes(search.toLowerCase())).sort((a,b)=>b.orders.length-a.orders.length);},[orders,search]);
+ if(!authorized)return <main className="min-h-screen bg-[#f8f5ed] p-8">Connecte-toi à l’administration. <Link href="/admin" className="underline">Retour</Link></main>;
+ const client=clients.find(c=>c.phone===selected);
+ return <main className="min-h-screen bg-[#f8f5ed] px-4 py-8 text-[#183c2e]"><div className="mx-auto max-w-6xl"><header className="mb-8 flex items-center justify-between gap-3"><div><p className="text-sm uppercase tracking-widest text-[#987b45]">Maison Fairouz</p><h1 className="mt-2 font-serif text-3xl">Clients & historique</h1></div><Link href="/admin" className="rounded-full border px-4 py-2">← Administration</Link></header>
+ {error&&<p className="mb-4 rounded-xl bg-red-50 p-3 text-red-800">{error}</p>}<input placeholder="Rechercher un client ou téléphone" value={search} onChange={e=>setSearch(e.target.value)} className="mb-5 w-full rounded-xl border bg-white p-3"/>
+ <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]"><section className="space-y-2">{clients.map(c=><button key={c.phone} onClick={()=>setSelected(c.phone)} className={"w-full rounded-xl p-4 text-left "+(selected===c.phone?"bg-[#183c2e] text-white":"bg-white")}><strong>{c.name}</strong><p className="text-sm">{c.phone} · {c.orders.length} commande(s)</p><p className="text-sm">{c.total.toLocaleString("fr-DZ")} DA cumulés</p></button>)}</section>
+ <section className="rounded-2xl bg-white p-5">{client?<><h2 className="text-xl font-semibold">{client.name}</h2><p className="text-sm text-gray-600">{client.phone}</p><div className="mt-4 space-y-3">{client.orders.map(o=><article key={o.id} className="rounded-xl bg-[#f8f5ed] p-4"><div className="flex flex-wrap justify-between gap-2"><strong>{new Date(o.created_at).toLocaleDateString("fr-FR")}</strong><strong>{Number(o.total).toLocaleString("fr-DZ")} DA</strong></div><p className="mt-1 text-sm">{o.address}, {o.commune}, {o.wilaya}</p><p className="text-sm text-gray-600">{o.status}</p><Link href="/admin" className="mt-2 inline-block text-sm underline">Voir dans les commandes</Link></article>)}</div></>:<p className="text-gray-500">Choisis un client pour afficher ses commandes passées.</p>}</section></div>
+ </div></main>;
+}

@@ -33,6 +33,7 @@ export default function ProductCard({ product }: ProductCardProps) {
 
       <div className="p-5">
         <p className="mb-2 text-xs uppercase tracking-widest text-[#a58a50]">
+          {product.originalPrice && <span className="mb-2 inline-block rounded-full bg-[#a17c3e] px-3 py-1 text-xs font-semibold text-white">PROMOTION</span>}
           {product.category}
         </p>
 
@@ -46,16 +47,18 @@ export default function ProductCard({ product }: ProductCardProps) {
 
         <div className="mt-4 flex items-center justify-between">
           <span className="text-lg font-bold text-[#183b2b]">
-            {product.price.toLocaleString("fr-DZ")} DA
+            {product.price.toLocaleString("fr-DZ")} DA {product.originalPrice && <span className="ml-2 text-sm font-normal text-gray-500 line-through">{product.originalPrice.toLocaleString("fr-DZ")} DA</span>}
           </span>
           <span className="text-sm text-[#777064]">
             {product.weight} g
           </span>
         </div>
 
+        {product.stock === 0 && <p className="mt-4 text-center text-sm font-semibold text-red-700">RUPTURE DE STOCK</p>}
         <button
+          disabled={product.stock === 0}
           onClick={() => addToCart(product)}
-          className="mt-5 w-full bg-[#183c2e] px-5 py-3 text-sm font-semibold tracking-wider text-white transition hover:bg-[#a17c3e]"
+          className="mt-5 w-full bg-[#183c2e] px-5 py-3 text-sm font-semibold tracking-wider text-white transition hover:bg-[#a17c3e] disabled:cursor-not-allowed disabled:bg-gray-400"
         >
           AJOUTER AU PANIER
         </button>
