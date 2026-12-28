@@ -9,6 +9,17 @@ import { getSupabase } from "@/lib/supabase";
 export default function CheckoutPage() {
   const { items, totalPrice, clearCart } = useCart();
   const [supabase] = useState(() => getSupabase());
+  const [form, setForm] = useState({
+    firstName: "",
+    lastName: "",
+    phone: "",
+    wilaya: "",
+    commune: "",
+    address: "",
+    delivery: "domicile",
+    couponCode: "",
+  });
+
   const [shippingFee, setShippingFee] = useState<number | null>(null);
   const [shippingError, setShippingError] = useState("");
   const [couponDiscount, setCouponDiscount] = useState(0);
@@ -26,17 +37,6 @@ export default function CheckoutPage() {
     });
     return () => { active = false; };
   }, [form.wilaya, form.delivery, supabase]);
-
-  const [form, setForm] = useState({
-    firstName: "",
-    lastName: "",
-    phone: "",
-    wilaya: "",
-    commune: "",
-    address: "",
-    delivery: "domicile",
-    couponCode: "",
-  });
 
   const [confirmed, setConfirmed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -75,6 +75,7 @@ export default function CheckoutPage() {
           address: form.address,
           delivery: form.delivery,
           items,
+          couponCode: form.couponCode,
           total: totalPrice,
         }),
       });
