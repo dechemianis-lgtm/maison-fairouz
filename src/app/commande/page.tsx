@@ -245,7 +245,8 @@ export default function CheckoutPage() {
                 Frais de livraison : {shippingFee === null ? "à confirmer" : new Intl.NumberFormat("fr-DZ").format(shippingFee) + " DA"}
               </p>
               {shippingError && <p className="mt-1 text-sm text-amber-700">{shippingError}</p>}
-              {couponDiscount > 0 && <p className="mt-2 text-sm text-green-700">Réduction code promo : -{new Intl.NumberFormat("fr-DZ").format(couponDiscount)} DA</p>}\n              <p className="mt-2 font-semibold">Total estimé : {new Intl.NumberFormat("fr-DZ").format(totalPrice - couponDiscount + (shippingFee ?? 0))} DA</p>
+              {couponDiscount > 0 && <p className="mt-2 text-sm text-green-700">Réduction code promo : -{new Intl.NumberFormat("fr-DZ").format(couponDiscount)} DA</p>}
+              <p className="mt-2 font-semibold">Total estimé : {new Intl.NumberFormat("fr-DZ").format(totalPrice - couponDiscount + (shippingFee ?? 0))} DA</p>
               <p className="mt-2 text-sm">
                 Paiement à la livraison.
               </p>
